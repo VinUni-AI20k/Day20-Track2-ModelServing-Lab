@@ -4,9 +4,9 @@
 
 ---
 
-**Họ Tên:** _<Họ Tên>_
-**Cohort:** _<A20-K1 / A20-K2 / ...>_
-**Ngày submit:** _<YYYY-MM-DD>_
+**Họ Tên:** Nguyễn Văn Minh
+**Cohort:** _<A20-K2>_
+**Ngày submit:** 2026-06-24
 
 ---
 
@@ -14,18 +14,18 @@
 
 > Paste output của `python 00-setup/detect-hardware.py` vào đây, hoặc điền thủ công:
 
-- **OS:** _<macOS 14 / Windows 11 / Ubuntu 24.04 / ...>_
-- **CPU:** _<Apple M2 / Intel i7-12700H / AMD Ryzen 7 5800H / ...>_
-- **Cores:** _<physical / logical>_
-- **CPU extensions:** _<AVX2 / AVX-512 / NEON / —>_
-- **RAM:** _<GB>_
-- **Accelerator:** _<NVIDIA RTX 4060 8GB / Apple Metal / AMD ROCm / Vulkan / CPU only>_
-- **llama.cpp backend đã chọn:** _<CUDA / Metal / Vulkan / CPU>_
-- **Recommended model tier:** _<TinyLlama-1.1B / Qwen2.5-1.5B / Llama-3.2-3B / Qwen2.5-7B>_
+- **OS:** _<Ubuntu 24.04>_
+- **CPU:** _<Core(TM) i7-1355U>_
+- **Cores:** _<physical 12 cores>_
+- **CPU extensions:** _<AVX2>_
+- **RAM:** _<16GB>_
+- **Accelerator:** _<CPU only>_
+- **llama.cpp backend đã chọn:** _<CPU>_
+- **Recommended model tier:** _<Qwen2.5-1.5B>_
 
 **Setup story** (≤ 80 chữ): những gì cần thay đổi để lab chạy được trên máy bạn (vd: dùng WSL2, install CUDA Toolkit, fall back sang Vulkan vì ROCm phiên bản kén, tắt antivirus để pip install nhanh hơn, v.v.):
 
-_Answer here._
+Biên dịch llama-server gốc bằng `cmake --build -j` chạy 12 luồng song song gây tràn 16GB RAM và OOM crash. Cần sửa Makefile giới hạn lại thành `-j 4` và trỏ đúng đường dẫn venv CMake `$(VENV)/bin/cmake` để build thành công.
 
 ---
 
@@ -34,13 +34,14 @@ _Answer here._
 > Paste bảng từ `benchmarks/01-quickstart-results.md` xuống đây (auto-generated bởi `python 01-llama-cpp-quickstart/benchmark.py`).
 
 | Model | Load (ms) | TTFT P50/P95 (ms) | TPOT P50/P95 (ms) | E2E P50/P95/P99 (ms) | Decode rate (tok/s) |
-|---|--:|--:|--:|--:|--:|
-| (Q4_K_M) | | | | | |
-| (Q2_K)   | | | | | |
+|---|---:|---:|---:|---:|---:|
+| qwen2.5-1.5b-instruct-q4_k_m.gguf | 1823 | 188 / 214 | 76.9 / 92.0 | 5023 / 5993 / 6099 | 13.0 |
+| qwen2.5-1.5b-instruct-q2_k.gguf | 1783 | 159 / 186 | 47.1 / 51.0 | 3103 / 3379 / 3409 | 21.3 |
+
 
 **Một quan sát** (≤ 50 chữ): Q4_K_M vs Q2_K trên máy bạn — số liệu nói gì? Quality đáng đánh đổi không?
 
-_Answer here._
+Q2_K nhanh hơn Q4_K_M với lượng thông tin giữ lại ngang nhau. Tuy Q2_K có decode rate cao gấp rưỡi so với Q4_K_M nhưng chất lượng suy giảm đáng kể.
 
 ---
 
@@ -49,13 +50,10 @@ _Answer here._
 > Chạy 2 lần locust ở concurrency 10 và 50, paste tóm tắt bên dưới.
 
 | Concurrency | Total RPS | TTFB P50 (ms) | E2E P95 (ms) | E2E P99 (ms) | Failures |
-|--:|--:|--:|--:|--:|--:|
-| 10 | | | | | |
-| 50 | | | | | |
-
-**Batching observation** (từ `record-metrics.py`): peak `llamacpp:n_busy_slots_per_decode` / `requests_processing` ở concurrency 50 = _<…>_, nghĩa là …
-
-_Answer here._
+|---|---|---|---|---|---|
+| 10 | 0.12 | 28000 | 53000 | 53000 | 0 |
+| 50 | 0.12 | 26000 | 46000 | 46000 | 0 |
+**Batching observation** (từ `record-metrics.py`): peak `llamacpp:n_busy_slots_per_decode` / `requests_processing` ở concurrency 50 = _<3.6 / 4.0>_, nghĩa là server đã tận dụng tối đa cơ chế continuous batching để xử lý song song trung bình 3.6/4 requests, tối ưu hóa tài nguyên tính toán của CPU.
 
 ---
 

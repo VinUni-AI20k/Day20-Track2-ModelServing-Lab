@@ -5,6 +5,7 @@ VENV     := .venv
 PY       := $(VENV)/bin/python
 PIP      := $(VENV)/bin/pip
 LOCUST   := $(VENV)/bin/locust
+CMAKE    := $(VENV)/bin/cmake
 
 # Detect OS for setup target. macOS, Linux, anything-else (Windows users use the .ps1 directly).
 OS := $(shell uname -s 2>/dev/null || echo Unknown)
@@ -79,8 +80,8 @@ build-llama: ## Bonus — clone + build llama.cpp from source for your hardware
 	  cd BONUS-llama-cpp-optimization && \
 	  if [ ! -d llama.cpp ]; then git clone --depth 1 --branch b9771 https://github.com/ggml-org/llama.cpp; fi; \
 	  cd llama.cpp && \
-	  cmake -B build $(LLAMA_CMAKE_FLAGS) -DGGML_NATIVE=ON && \
-	  cmake --build build -j --config Release'
+	  ../../$(CMAKE) -B build $(LLAMA_CMAKE_FLAGS) -DGGML_NATIVE=ON && \
+	  ../../$(CMAKE) --build build -j 4 --config Release'
 
 sweep-thread: ## Bonus — sweep -t (thread count)
 	@$(PY) BONUS-llama-cpp-optimization/benchmarks/thread-sweep.py

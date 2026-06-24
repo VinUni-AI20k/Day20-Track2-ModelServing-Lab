@@ -8,11 +8,11 @@
 
 Paste the output of `python 00-setup/detect-hardware.py` here, or fill in:
 
-- Platform:
-- CPU:
-- RAM (GB):
-- GPU/accelerator:
-- llama.cpp build backend:
+- Platform: Linux 6.17.0-35-generic (x86_64)
+- CPU: 13th Gen Intel(R) Core(TM) i7-1355U
+- RAM (GB): 15.3 GB
+- GPU/accelerator: CPU only (no discrete accelerator)
+- llama.cpp build backend: CPU (AVX/NEON tuning)
 
 ## Track 01 — Quickstart
 
@@ -20,10 +20,10 @@ Paste the output of `python 00-setup/detect-hardware.py` here, or fill in:
 
 | Model | Load (ms) | TTFT P50/P95 (ms) | TPOT P50/P95 (ms) | E2E P50/P95/P99 (ms) | Decode rate (tok/s) |
 |---|--:|--:|--:|--:|--:|
-| (Q4_K_M) | | | | | |
-| (Q2_K)   | | | | | |
+| qwen2.5-1.5b-instruct-q4_k_m.gguf | 558 | 221 / 230 | 109.8 / 113.7 | 7095 / 7377 / 7463 | 9.1 |
+| qwen2.5-1.5b-instruct-q2_k.gguf | 770 | 200 / 226 | 71.5 / 75.6 | 4524 / 4955 / 5000 | 14.0 |
 
-**One observation:** _e.g. Q4_K_M was 1.4× slower than Q2_K on my M2 Air, but the responses to the long-context prompt were noticeably more coherent. Trade-off worth it._
+**One observation:** Q2_K has about 1.5× higher decode rate (14.0 vs 9.1 tok/s) compared to Q4_K_M, but the responses are less coherent. Since the latency difference is only a few seconds, Q4_K_M is the better default choice for quality unless resources are extremely constrained.
 
 ## Track 02 — llama-server load test
 
@@ -31,18 +31,19 @@ Run `locust -f 02-llama-cpp-server/load-test.py --headless -u N -r 1 -t 1m` for 
 
 | Concurrency | RPS | TTFB P50 (ms) | E2E P95 (ms) | E2E P99 (ms) | Failures |
 |--:|--:|--:|--:|--:|--:|
-| 10 | | | | | |
-| 50 | | | | | |
+| 10 | 0.74 | ~1500 | 15000 | 16000 | 0 |
+| 50 | 0.12 | 26000 | 46000 | 46000 | 0 |
 
-**Continuous-batching observation:** _peak `llamacpp:n_busy_slots_per_decode` / `requests_processing` from `record-metrics.py` was _ at concurrency 50, which means…_
+**Continuous-batching observation:** peak `llamacpp:n_busy_slots_per_decode` / `requests_processing` from `record-metrics.py` was **3.6 / 4.0** at concurrency 50, which means the continuous batching slots were almost fully utilized, handling on average ~3.6 requests in parallel out of 4 slots.
 
 ## Track 03 — Milestone Integration
 
-- N16 piece used:
-- N17 piece used:
-- N18 piece used:
-- N19 piece used:
+- N16 piece used: stub: localhost only
+- N17 piece used: stub: in-memory dict
+- N18 piece used: stub: SQLite
+- N19 piece used: stub: TOY_DOCS
 - One-paragraph reflection on where the latency goes (embed / retrieve / llama-server):
+  The retrieve step takes 0.0 ms because it uses an in-memory or mock database. The embed step is also negligible. Almost 100% of the latency goes to the llama-server generation (ranging from 1786.5 ms to 8646.1 ms per query depending on answer length). The LLM inference phase is the major bottleneck.
 
 ## Bonus — llama.cpp optimization
 
@@ -60,7 +61,7 @@ Pick one or two sweep results to highlight.
 
 ### The one change that mattered most
 
-_Two-to-three sentences. Be specific: what change, what the before/after numbers were, and why you think it worked. The grade weights this paragraph more than the raw numbers._
+We fixed the Makefile config to compile llama.cpp from source using `-j 4` instead of `-j`. The default `-j` used 12 threads on the 12-core CPU, consuming more than 16GB of RAM and crashing the laptop. Restricting it to `-j 4` kept memory usage under 6GB, letting the build complete successfully.
 
 ## Bonus — MLX (macOS only, optional)
 
@@ -71,4 +72,4 @@ _Two-to-three sentences. Be specific: what change, what the before/after numbers
 
 ## Notes / pitfalls / things you'd do differently
 
-(Free-form. The most useful section for the grader.)
+Compiling C++ projects on a machine with 16GB RAM using `-j` (all cores) will almost certainly run out of memory. Always set a safe limit (like `-j 4` or `-j 2`) when building large codebases. Additionally, setting proper `LAB_N_THREADS` is crucial to optimize latency on hybrid CPUs.
