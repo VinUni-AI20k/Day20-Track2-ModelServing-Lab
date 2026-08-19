@@ -134,6 +134,12 @@ def check_manifest(r: Report) -> None:
     if missing:
         r.fail(f"Model manifest: models/active.json lacks {missing} — re-run `make setup`")
         return
+    # Rubric item 2 wants this file IN THE REPO. Existing on disk is not the same
+    # thing, and this check used to pass on an untracked manifest.
+    if is_committed(path) is False:
+        r.fail("Model manifest: models/active.json exists but is NOT committed — "
+               "`git add models/active.json` or the grader cannot see it")
+        return
     r.ok(f"Model manifest: {cfg['model']} ({cfg.get('primary_quant')} + {cfg.get('compare_quant')})")
 
     # Weights are gitignored, so their absence is not a submission problem.
@@ -176,6 +182,16 @@ def check_screenshots(r: Report) -> None:
         r.fail(
             f"Screenshots: {len(imgs)} of {MIN_SCREENSHOTS} required — "
             f"see submission/screenshots/README.md"
+        )
+        return
+    # Same trap as the manifest: five PNGs sitting untracked look identical to five
+    # committed ones here, but score zero for the grader (rubric item 14).
+    uncommitted = [p for p in imgs if is_committed(p) is False]
+    if uncommitted:
+        names = ", ".join(p.name for p in sorted(uncommitted)[:3])
+        r.fail(
+            f"Screenshots: {len(uncommitted)} of {len(imgs)} not committed ({names}"
+            f"{', …' if len(uncommitted) > 3 else ''}) — `git add submission/screenshots/`"
         )
         return
     r.ok(f"Screenshots: {len(imgs)} image(s)")
